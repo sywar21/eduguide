@@ -1,0 +1,57 @@
+version: '3.9'
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: eduguide-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: eduguide
+    ports:
+      - '3307:3306'
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./backend/database/eduguide.sql:/docker-entrypoint-initdb.d/01-eduguide.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    container_name: eduguide-backend
+    restart: unless-stopped
+    environment:
+      FLASK_ENV: development
+      SECRET_KEY: eduguide-secret-key
+      JWT_SECRET_KEY: eduguide-jwt-secret
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: eduguide
+      DB_USER: root
+      DB_PASSWORD: root
+      FRONTEND_URL: http://localhost:5173
+      AUTO_BOOTSTRAP_DB: 'true'
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - '5000:5000'
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: eduguide-frontend
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:5000/api
+    depends_on:
+      - backend
+    ports:
+      - '5173:5173'
+
+volumes:
+  mysql_data:
